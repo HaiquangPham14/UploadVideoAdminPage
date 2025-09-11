@@ -1,582 +1,476 @@
 <!DOCTYPE html>
 <html lang="vi">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Video Management</title>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        primary: '#3B82F6',
-                        success: '#10B981',
-                        warning: '#F59E0B',
-                        danger: '#EF4444',
-                        dark: '#1F2937'
-                    }
-                }
-            }
-        }
-    </script>
+    <title>Viettel AI — Quản lý Ảnh</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-
+        * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
-            font-family: 'Inter', sans-serif;
-            background-color: #f3f4f6;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh; color: #333;
         }
+        .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
 
-        .video-preview {
-            transition: transform 0.3s ease;
+        /* Header */
+        .header { background: white; border-radius: 20px; padding: 30px; margin-bottom: 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); text-align: center; }
+        .header h1 { color: #e74c3c; font-size: 2.5rem; margin-bottom: 10px; font-weight: 700; }
+        .header .subtitle { color: #7f8c8d; font-size: 1.1rem; }
+
+        /* Stats Cards */
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px; margin-bottom: 30px; }
+        .stat-card { background: white; border-radius: 15px; padding: 25px; text-align: center; box-shadow: 0 8px 25px rgba(0,0,0,0.1); transition: transform .3s, box-shadow .3s; position: relative; overflow: hidden; }
+        .stat-card:hover { transform: translateY(-5px); box-shadow: 0 15px 35px rgba(0,0,0,0.15); }
+        .stat-card::before { content: ''; position: absolute; top: 0; left:0; right:0; height: 4px; background: var(--accent-color); }
+        .stat-card.total::before { --accent-color: #3498db; }
+        .stat-card.processed::before { --accent-color: #27ae60; }
+        .stat-card.processing::before { --accent-color: #f39c12; }
+        .stat-card.error::before { --accent-color: #e74c3c; }
+        .stat-icon { font-size: 2.5rem; margin-bottom: 15px; color: var(--accent-color); }
+        .stat-number { font-size: 2.2rem; font-weight: 700; margin-bottom: 5px; color: #2c3e50; }
+        .stat-label { color: #7f8c8d; font-size: .95rem; font-weight: 500; }
+
+        /* Controls */
+        .controls { background: white; border-radius: 15px; padding: 25px; margin-bottom: 30px; box-shadow: 0 8px 25px rgba(0,0,0,0.1); }
+        .controls-row { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; justify-content: space-between; }
+        .control-group { display: flex; align-items: center; gap: 10px; }
+        .control-group label { font-weight: 600; color: #34495e; white-space: nowrap; }
+        select, .refresh-btn { padding: 10px 15px; border: 2px solid #ecf0f1; border-radius: 8px; background: white; font-size: 14px; transition: .3s; }
+        select:focus { outline: none; border-color: #3498db; box-shadow: 0 0 0 3px rgba(52,152,219,.1); }
+        .refresh-btn { background: #3498db; color: white; border-color: #3498db; cursor: pointer; display: flex; align-items: center; gap: 8px; font-weight: 600; }
+        .refresh-btn:hover { background: #2980b9; border-color: #2980b9; transform: translateY(-2px); }
+
+        /* Content Area */
+        .content-area { background: white; border-radius: 15px; box-shadow: 0 8px 25px rgba(0,0,0,0.1); overflow: hidden; }
+        .content-header { background: #f8f9fa; padding: 20px 25px; border-bottom: 1px solid #ecf0f1; }
+        .content-header h3 { color: #2c3e50; font-size: 1.3rem; font-weight: 600; }
+
+        /* Loading State */
+        .loading-state { text-align: center; padding: 60px 20px; }
+        .loading-spinner { width: 60px; height: 60px; border: 4px solid #ecf0f1; border-top: 4px solid #3498db; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 20px; }
+        @keyframes spin { 0%{transform: rotate(0deg);} 100%{transform: rotate(360deg);} }
+        .loading-text { color: #7f8c8d; font-size: 1.1rem; }
+
+        /* Empty State */
+        .empty-state { text-align: center; padding: 60px 20px; }
+        .empty-icon { font-size: 4rem; color: #bdc3c7; margin-bottom: 20px; }
+        .empty-text { color: #7f8c8d; font-size: 1.2rem; margin-bottom: 20px; }
+        .retry-btn { background: #3498db; color: white; border: none; padding: 12px 24px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; transition: .3s; }
+        .retry-btn:hover { background: #2980b9; transform: translateY(-2px); }
+
+        /* Table */
+        .table-container { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #f8f9fa; padding: 15px; text-align: left; font-weight: 600; color: #2c3e50; border-bottom: 2px solid #ecf0f1; }
+        td { padding: 15px; border-bottom: 1px solid #ecf0f1; vertical-align: middle; }
+        tr:hover { background: #f8f9fa; }
+
+        /* Status Badges */
+        .status-badge { padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; text-transform: uppercase; }
+        .status-success { background: #d5f4e6; color: #27ae60; }
+        .status-processing { background: #fef5e7; color: #f39c12; }
+        .status-error { background: #fadbd8; color: #e74c3c; }
+
+        /* Pagination */
+        .pagination-container { padding: 25px; background: #f8f9fa; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 15px; }
+        .pagination-info { color: #7f8c8d; font-size: 14px; }
+        .pagination { display: flex; gap: 5px; align-items: center; }
+        .pagination button { padding: 8px 12px; border: 1px solid #ddd; background: white; border-radius: 6px; cursor: pointer; transition: .3s; font-size: 14px; }
+        .pagination button:hover:not(:disabled) { background: #3498db; color: white; border-color: #3498db; }
+        .pagination button.active { background: #3498db; color: white; border-color: #3498db; }
+        .pagination button:disabled { opacity: .5; cursor: not-allowed; }
+        .pagination .page-gap { padding: 8px 4px; color: #7f8c8d; }
+
+        /* Footer */
+        .footer { text-align: center; margin-top: 40px; padding: 20px; color: rgba(255,255,255,0.8); font-size: 14px; }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .container { padding: 15px; }
+            .header { padding: 20px; }
+            .header h1 { font-size: 2rem; }
+            .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 15px; }
+            .controls { padding: 20px; }
+            .controls-row { flex-direction: column; align-items: stretch; }
+            .control-group { flex-wrap: wrap; }
+            .pagination-container { flex-direction: column; text-align: center; }
+            .table-container { font-size: 14px; }
+            th, td { padding: 10px 8px; }
         }
-
-        .video-preview:hover {
-            transform: scale(1.03);
-        }
-
-        .status-badge {
-            transition: all 0.3s ease;
-        }
-
-        .pulse {
-            animation: pulse 2s infinite;
-        }
-
-        @keyframes pulse {
-            0% {
-                opacity: 1;
-            }
-
-            50% {
-                opacity: 0.7;
-            }
-
-            100% {
-                opacity: 1;
-            }
-        }
-
-        .new-row {
-            animation: highlight 3s ease;
-        }
-
-        @keyframes highlight {
-            0% {
-                background-color: rgba(163, 230, 53, 0.5);
-            }
-
-            100% {
-                background-color: transparent;
-            }
-        }
-
-        .skeleton {
-            animation: skeleton-loading 1s linear infinite alternate;
-        }
-
-        @keyframes skeleton-loading {
-            0% {
-                background-color: hsl(200, 20%, 80%);
-            }
-
-            100% {
-                background-color: hsl(200, 20%, 95%);
-            }
+        @media (max-width: 480px) {
+            .stats-grid { grid-template-columns: 1fr; }
+            .stat-card { padding: 20px; }
+            .header h1 { font-size: 1.8rem; }
         }
     </style>
 </head>
-
-<body class="bg-gray-100">
-    <div class="min-h-screen flex flex-col">
+<body>
+    <div class="container">
         <!-- Header -->
-        <header class="bg-white shadow-md">
-            <div class="container mx-auto px-4 py-4 flex justify-between items-center">
-                <div class="flex items-center">
-                    <div class="bg-primary p-2 rounded-lg mr-3">
-                        <i class="fas fa-video text-white text-xl"></i>
-                    </div>
-                    <h1 class="text-2xl font-bold text-gray-800">Quản lý Video</h1>
-                </div>
-                <div class="flex items-center space-x-4">
-                    <div class="relative">
-                        <i class="fas fa-bell text-gray-600 text-xl"></i>
-                    </div>
-                    <div class="flex items-center">
-                        <img src="https://ui-avatars.com/api/?name=Admin&background=3B82F6&color=fff" alt="Admin"
-                            class="w-10 h-10 rounded-full">
-                        <span class="ml-2 font-medium text-gray-700">Admin</span>
-                    </div>
-                </div>
+        <div class="header">
+            <h1><i class="fas fa-brain"></i> Viettel AI</h1>
+            <div class="subtitle">Hệ thống quản lý ảnh thông minh</div>
+        </div>
+
+        <!-- Stats Cards -->
+        <div class="stats-grid">
+            <div class="stat-card total">
+                <div class="stat-icon"><i class="fas fa-images"></i></div>
+                <div class="stat-number" id="totalImages">0</div>
+                <div class="stat-label">Tổng ảnh</div>
             </div>
-        </header>
+            <div class="stat-card processed">
+                <div class="stat-icon"><i class="fas fa-check-circle"></i></div>
+                <div class="stat-number" id="processedImages">0</div>
+                <div class="stat-label">Đã xử lý</div>
+            </div>
+            <div class="stat-card processing">
+                <div class="stat-icon"><i class="fas fa-clock"></i></div>
+                <div class="stat-number" id="processingImages">0</div>
+                <div class="stat-label">Đang xử lý</div>
+            </div>
+            <div class="stat-card error">
+                <div class="stat-icon"><i class="fas fa-exclamation-triangle"></i></div>
+                <div class="stat-number" id="errorImages">0</div>
+                <div class="stat-label">Lỗi</div>
+            </div>
+        </div>
 
-        <!-- Main Content -->
-        <main class="flex-grow container mx-auto px-4 py-8">
-            <div class="bg-white rounded-xl shadow-lg overflow-hidden">
-                <!-- Dashboard Stats -->
-                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 p-6 border-b">
-                    <div class="bg-blue-50 p-4 rounded-lg">
-                        <div class="flex justify-between items-center">
-                            <div>
-                                <p class="text-sm text-gray-500">Tổng số video</p>
-                                <p class="text-2xl font-bold" id="total-videos">0</p>
-                            </div>
-                            <div class="bg-primary p-3 rounded-full">
-                                <i class="fas fa-film text-white text-xl"></i>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="bg-green-50 p-4 rounded-lg">
-                        <div class="flex justify-between items-center">
-                            <div>
-                                <p class="text-sm text-gray-500">Thành công</p>
-                                <p class="text-2xl font-bold" id="success-videos">0</p>
-                            </div>
-                            <div class="bg-success p-3 rounded-full">
-                                <i class="fas fa-check-circle text-white text-xl"></i>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="bg-yellow-50 p-4 rounded-lg">
-                        <div class="flex justify-between items-center">
-                            <div>
-                                <p class="text-sm text-gray-500">Đang xử lý</p>
-                                <p class="text-2xl font-bold" id="processing-videos">0</p>
-                            </div>
-                            <div class="bg-warning p-3 rounded-full">
-                                <i class="fas fa-sync-alt text-white text-xl"></i>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="bg-red-50 p-4 rounded-lg">
-                        <div class="flex justify-between items-center">
-                            <div>
-                                <p class="text-sm text-gray-500">Lỗi</p>
-                                <p class="text-2xl font-bold" id="error-videos">0</p>
-                            </div>
-                            <div class="bg-danger p-3 rounded-full">
-                                <i class="fas fa-exclamation-circle text-white text-xl"></i>
-                            </div>
-                        </div>
-                    </div>
+        <!-- Controls -->
+        <div class="controls">
+            <div class="controls-row">
+                <button class="refresh-btn" onclick="refreshData()">
+                    <i class="fas fa-sync-alt"></i> Làm mới
+                </button>
+                
+                <div class="control-group">
+                    <label for="statusFilter">Lọc theo trạng thái:</label>
+                    <select id="statusFilter" onchange="filterByStatus()">
+                        <option value="">Tất cả trạng thái</option>
+                        <option value="success">Thành công</option>
+                        <option value="processing">Đang xử lý</option>
+                        <option value="error">Lỗi</option>
+                    </select>
                 </div>
 
-                <!-- Video Table -->
-                <div class="p-6">
-                    <div class="flex justify-between items-center mb-6">
-                        <h2 class="text-xl font-semibold text-gray-800">Danh sách video</h2>
-                        <div class="flex space-x-2">
-                            <div class="relative">
-                                <input type="text" placeholder="Tìm kiếm..."
-                                    class="pl-10 pr-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent">
-                                <i class="fas fa-search absolute left-3 top-3 text-gray-400"></i>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-gray-200">
-                            <thead class="bg-gray-50">
-                                <tr>
-                                    <th
-                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                        ID
-                                    </th>
-                                    <th
-                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                        Video
-                                    </th>
-                                    <th
-                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                        Ngày tạo
-                                    </th>
-                                    <th
-                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                        Trạng thái
-                                    </th>
-                                    <th
-                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                        Hành động
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody id="video-table-body" class="bg-white divide-y divide-gray-200">
-                                <!-- Video rows will be inserted here dynamically -->
-                                <tr id="skeleton-row">
-                                    <td class="px-6 py-4" colspan="5">
-                                        <div class="flex flex-col space-y-3">
-                                            <div class="skeleton h-4 w-full rounded"></div>
-                                            <div class="skeleton h-4 w-full rounded"></div>
-                                            <div class="skeleton h-4 w-full rounded"></div>
-                                        </div>
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <!-- Pagination -->
-                    <div class="flex flex-col md:flex-row justify-between items-center mt-6">
-                        <div class="text-sm text-gray-500 mb-4 md:mb-0">
-                            Hiển thị <span id="start-item">0</span> - <span id="end-item">0</span> của <span
-                                id="total-items">0</span> video
-                        </div>
-                        <div class="flex space-x-2" id="pagination-container">
-                            <!-- Pagination buttons will be inserted here -->
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </main>
-
-        <!-- Footer -->
-        <footer class="bg-white border-t py-4 mt-8">
-            <div class="container mx-auto px-4 text-center text-gray-500">
-                <p>© 2025 Video Management System. All rights reserved.</p>
-            </div>
-        </footer>
-    </div>
-
-    <!-- Video Modal -->
-    <div id="video-modal" class="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50 hidden">
-        <div class="bg-white rounded-xl w-full max-w-4xl p-6 relative">
-            <button id="close-modal" class="absolute top-4 right-4 text-gray-500 hover:text-gray-700">
-                <i class="fas fa-times text-2xl"></i>
-            </button>
-            <h2 class="text-2xl font-bold mb-4">Xem trước video</h2>
-            <div class="aspect-video bg-gray-800 rounded-lg overflow-hidden">
-                <video id="modal-video" controls class="w-full h-full">
-                    Trình duyệt của bạn không hỗ trợ thẻ video.
-                </video>
-            </div>
-            <div class="mt-4 flex flex-col sm:flex-row justify-between items-start sm:items-center">
-                <div class="mb-2 sm:mb-0">
-                    <h3 class="text-lg font-medium" id="modal-title"></h3>
-                    <p class="text-gray-500" id="modal-date"></p>
-                </div>
-                <div class="flex space-x-2">
-                    <a id="download-btn"
-                        class="px-4 py-2 bg-gray-100 rounded-lg hover:bg-gray-200 inline-flex items-center">
-                        <i class="fas fa-download mr-2"></i> Tải xuống
-                    </a>
+                <div class="control-group">
+                    <label for="itemsPerPage">Mỗi trang:</label>
+                    <select id="itemsPerPage" onchange="changeItemsPerPage()">
+                        <option value="12">12</option>
+                        <option value="24">24</option>
+                        <option value="48">48</option>
+                    </select>
                 </div>
             </div>
         </div>
+
+        <!-- Content Area -->
+        <div class="content-area">
+            <div class="content-header">
+                <h3><i class="fas fa-list"></i> Danh sách ảnh</h3>
+            </div>
+
+            <!-- Loading State -->
+            <div class="loading-state" id="loadingState">
+                <div class="loading-spinner"></div>
+                <div class="loading-text">Đang tải dữ liệu...</div>
+            </div>
+
+            <!-- Empty State -->
+            <div class="empty-state" id="emptyState" style="display: none;">
+                <div class="empty-icon"><i class="fas fa-image"></i></div>
+                <div class="empty-text">Không có dữ liệu ảnh</div>
+                <button class="retry-btn" onclick="refreshData()">
+                    <i class="fas fa-redo"></i> Thử tải lại
+                </button>
+            </div>
+
+            <!-- Table -->
+            <div class="table-container" id="tableContainer" style="display: none;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Ảnh/Video</th>
+                            <th>Ngày tạo</th>
+                            <th>Trạng thái</th>
+                            <th>Hành động</th>
+                        </tr>
+                    </thead>
+                    <tbody id="imageTableBody"></tbody>
+                </table>
+            </div>
+
+            <!-- Pagination -->
+            <div class="pagination-container" id="paginationContainer" style="display: none;">
+                <div class="pagination-info" id="paginationInfo">Hiển thị 0 - 0 của 0 ảnh</div>
+                <div class="pagination" id="pagination"></div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">© 2025 Viettel AI — Image Management System. Designed with ❤️</div>
     </div>
 
     <script>
-        // API Configuration
-        const API_BASE_URL = 'https://uploadvideo2025.azurewebsites.net/api/Video';
+        // ========= API (Giữ nguyên) =========
+        // GET:    https://uploadvideo2025.azurewebsites.net/api/Video?pageIndex={currentPage}&pageSize={pageSize}
+        // DELETE: https://uploadvideo2025.azurewebsites.net/api/Video/{id}
+
+        // ========= State =========
         let currentPage = 1;
-        const pageSize = 5;
-        let totalVideos = 0;
-        let totalPages = 0;
+        let itemsPerPage = 12;
+        let totalItems = 0;         // tổng từ server
+        let currentFilter = '';     // '', 'success', 'processing', 'error'
+        let pageItems = [];         // dữ liệu 1 trang từ server
 
-        // DOM Elements
-        const videoTableBody = document.getElementById('video-table-body');
-        const videoModal = document.getElementById('video-modal');
-        const modalVideo = document.getElementById('modal-video');
-        const modalTitle = document.getElementById('modal-title');
-        const modalDate = document.getElementById('modal-date');
-        const closeModal = document.getElementById('close-modal');
-        const downloadBtn = document.getElementById('download-btn');
-        const skeletonRow = document.getElementById('skeleton-row');
-        const paginationContainer = document.getElementById('pagination-container');
+        // ========= Helpers =========
+        const apiList = (page, size) =>
+          `https://uploadvideo2025.azurewebsites.net/api/Video?pageIndex=${page}&pageSize=${size}`;
+        const apiDelete = (id) =>
+          `https://uploadvideo2025.azurewebsites.net/api/Video/${id}`;
 
-        // Format date to Vietnamese locale
-        function formatDate(dateString) {
-            const date = new Date(dateString);
-            return date.toLocaleString('vi-VN', {
-                day: '2-digit',
-                month: '2-digit',
-                year: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit'
+        const byId = (id)=>document.getElementById(id);
+
+        function formatDateIso(s) {
+            const d = new Date(s);
+            return d.toLocaleString('vi-VN', {
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit'
             });
         }
 
-        // Get status badge class based on status
-        function getStatusClass(status) {
-            switch (status) {
-                case 'Success':
-                    return 'bg-green-100 text-green-800';
-                case 'Processing':
-                    return 'bg-yellow-100 text-yellow-800 pulse';
-                case 'Error':
-                    return 'bg-red-100 text-red-800';
-                default:
-                    return 'bg-gray-100 text-gray-800';
-            }
+        function getFileType(url = '') {
+            const ext = (url.split('.').pop() || '').toLowerCase().split('?')[0];
+            if (['mp4','webm','avi','mov'].includes(ext)) return 'video';
+            if (['jpg','jpeg','png','gif','webp'].includes(ext)) return 'image';
+            if (url.includes('firebasestorage') && url.includes('alt=media')) return 'image';
+            return 'unknown';
         }
 
-        // Get status icon based on status
-        function getStatusIcon(status) {
-            switch (status) {
-                case 'Success':
-                    return '<i class="fas fa-check-circle text-green-500"></i>';
-                case 'Processing':
-                    return '<i class="fas fa-sync-alt text-yellow-500 animate-spin"></i>';
-                case 'Error':
-                    return '<i class="fas fa-exclamation-circle text-red-500"></i>';
-                default:
-                    return '<i class="fas fa-info-circle text-gray-500"></i>';
-            }
+        function getStatusMeta(statusRaw = '') {
+            const s = statusRaw.toLowerCase();
+            if (s === 'success') return { cls: 'status-success', text: 'Thành công' };
+            if (s === 'processing') return { cls: 'status-processing', text: 'Đang xử lý' };
+            return { cls: 'status-error', text: 'Lỗi' };
         }
 
-        // Extract filename from URL
         function getFilename(url) {
-            const path = url.split('/').pop();
-            return path.split('?')[0];
+            try {
+                const path = url.split('/').pop() || '';
+                return decodeURIComponent(path.split('?')[0]) || 'media';
+            } catch { return 'media'; }
         }
 
-        // Render pagination buttons
-        function renderPagination() {
-            paginationContainer.innerHTML = '';
-
-            // Previous button
-            const prevBtn = document.createElement('button');
-            prevBtn.innerHTML = '<i class="fas fa-chevron-left"></i>';
-            prevBtn.className = 'px-3 py-1 border rounded-lg hover:bg-gray-50 disabled:opacity-50';
-            prevBtn.disabled = currentPage === 1;
-            prevBtn.addEventListener('click', () => {
-                if (currentPage > 1) {
-                    currentPage--;
-                    fetchVideos();
-                }
-            });
-            paginationContainer.appendChild(prevBtn);
-
-            // Page buttons
-            const startPage = Math.max(1, currentPage - 2);
-            const endPage = Math.min(totalPages, startPage + 4);
-
-            for (let i = startPage; i <= endPage; i++) {
-                const pageBtn = document.createElement('button');
-                pageBtn.textContent = i;
-                pageBtn.className = `px-3 py-1 border rounded-lg ${currentPage === i ? 'bg-primary text-white' : 'hover:bg-gray-50'}`;
-                pageBtn.addEventListener('click', () => {
-                    currentPage = i;
-                    fetchVideos();
-                });
-                paginationContainer.appendChild(pageBtn);
-            }
-
-            // Next button
-            const nextBtn = document.createElement('button');
-            nextBtn.innerHTML = '<i class="fas fa-chevron-right"></i>';
-            nextBtn.className = 'px-3 py-1 border rounded-lg hover:bg-gray-50 disabled:opacity-50';
-            nextBtn.disabled = currentPage === totalPages;
-            nextBtn.addEventListener('click', () => {
-                if (currentPage < totalPages) {
-                    currentPage++;
-                    fetchVideos();
-                }
-            });
-            paginationContainer.appendChild(nextBtn);
+        // ========= UI switching =========
+        function showLoading() {
+            byId('loadingState').style.display = 'block';
+            byId('emptyState').style.display = 'none';
+            byId('tableContainer').style.display = 'none';
+            byId('paginationContainer').style.display = 'none';
+        }
+        function showEmpty() {
+            byId('loadingState').style.display = 'none';
+            byId('emptyState').style.display = 'block';
+            byId('tableContainer').style.display = 'none';
+            byId('paginationContainer').style.display = 'none';
+        }
+        function showTable() {
+            byId('loadingState').style.display = 'none';
+            byId('emptyState').style.display = 'none';
+            byId('tableContainer').style.display = 'block';
+            byId('paginationContainer').style.display = 'flex';
         }
 
-        // Update pagination info
-        function updatePaginationInfo() {
-            const startItem = (currentPage - 1) * pageSize + 1;
-            const endItem = Math.min(currentPage * pageSize, totalVideos);
+        // ========= Stats =========
+        function updateStats(items) {
+            // Tổng ảnh theo server:
+            byId('totalImages').textContent = totalItems;
 
-            document.getElementById('start-item').textContent = startItem;
-            document.getElementById('end-item').textContent = endItem;
-            document.getElementById('total-items').textContent = totalVideos;
+            // Các số khác theo page hiện tại (server không trả breakdown)
+            const success = items.filter(x => (x.status||'').toLowerCase() === 'success').length;
+            const processing = items.filter(x => (x.status||'').toLowerCase() === 'processing').length;
+            const error = items.filter(x => (x.status||'').toLowerCase() === 'error').length;
+
+            byId('processedImages').textContent = success;
+            byId('processingImages').textContent = processing;
+            byId('errorImages').textContent = error;
         }
 
-        // Render videos to the table
-        function renderVideos(videos) {
-            if (skeletonRow) skeletonRow.style.display = 'none';
+        // ========= Render table =========
+        function renderTable(items) {
+            const tbody = byId('imageTableBody');
+            tbody.innerHTML = '';
+            items.forEach(it => {
+                const type = getFileType(it.videoUrl || '');
+                const meta = getStatusMeta(it.status || '');
+                const dateStr = it.createAt ? formatDateIso(it.createAt) : '';
 
-            videoTableBody.innerHTML = '';
+                const thumb = type === 'video'
+                    ? `<video src="${it.videoUrl}" muted style="width:56px;height:56px;border-radius:8px;object-fit:cover;background:#ecf0f1"></video>`
+                    : `<img src="${it.videoUrl}" alt="${getFilename(it.videoUrl)}" style="width:56px;height:56px;border-radius:8px;object-fit:cover;background:#ecf0f1">`;
 
-            videos.forEach(video => {
-                const row = document.createElement('tr');
-                row.classList.add('hover:bg-gray-50');
-
-                row.innerHTML = `
-                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${video.id}</td>
-                    <td class="px-6 py-4">
-                        <div class="flex items-center cursor-pointer video-preview" data-url="${video.videoUrl}" data-title="${getFilename(video.videoUrl)}" data-date="${video.createAt}">
-                            <div class="relative mr-3">
-                                <video class="w-24 h-16 object-cover rounded-lg bg-gray-200">
-                                    <source src="${video.videoUrl}" type="video/mp4">
-                                </video>
-                                <div class="absolute inset-0 flex items-center justify-center bg-black bg-opacity-30 rounded-lg">
-                                    <i class="fas fa-play text-white text-xl"></i>
-                                </div>
-                            </div>
-                            <div>
-                                <p class="text-sm font-medium text-gray-900 truncate max-w-xs">${getFilename(video.videoUrl)}</p>
-                                <p class="text-xs text-gray-500 truncate max-w-xs">${video.videoUrl.substring(0, 50)}...</p>
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${it.id}</td>
+                    <td>
+                        <div style="display:flex;align-items:center;gap:10px;">
+                            ${thumb}
+                            <div style="display:flex;flex-direction:column;">
+                              <span style="font-weight:600;color:#2c3e50">${type === 'video' ? 'Video' : 'Hình ảnh'}</span>
+                              <a href="${it.videoUrl}" target="_blank" style="color:#3498db; font-size:12px; text-decoration:none;">
+                                ${getFilename(it.videoUrl)}
+                              </a>
                             </div>
                         </div>
                     </td>
-                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        ${formatDate(video.createAt)}
-                    </td>
-                    <td class="px-6 py-4 whitespace-nowrap">
-                        <span class="px-3 py-1 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusClass(video.status)}">
-                            ${getStatusIcon(video.status)} ${video.status}
-                        </span>
-                    </td>
-                    <td class="px-6 py-4 whitespace-nowrap text-sm">
-                        <button class="text-red-600 hover:text-red-900 delete-btn" data-id="${video.id}">
-                            <i class="fas fa-trash-alt mr-1"></i> Xóa
+                    <td>${dateStr}</td>
+                    <td><span class="status-badge ${meta.cls}">${meta.text}</span></td>
+                    <td>
+                        <button onclick="deleteImage(${it.id})"
+                            style="background:#e74c3c;color:#fff;border:none;padding:8px 12px;border-radius:5px;cursor:pointer;font-size:12px;">
+                            <i class="fas fa-trash"></i> Xóa
                         </button>
                     </td>
                 `;
-
-                videoTableBody.appendChild(row);
-            });
-
-            // Add event listeners for preview buttons
-            document.querySelectorAll('.video-preview').forEach(preview => {
-                preview.addEventListener('click', () => {
-                    const url = preview.getAttribute('data-url');
-                    const title = preview.getAttribute('data-title');
-                    const date = preview.getAttribute('data-date');
-                    openVideoModal(url, title, date);
-                });
-            });
-
-            // Add event listeners for delete buttons
-            document.querySelectorAll('.delete-btn').forEach(btn => {
-                btn.addEventListener('click', (e) => {
-                    e.stopPropagation();
-                    const videoId = btn.getAttribute('data-id');
-                    deleteVideo(videoId);
-                });
+                tbody.appendChild(tr);
             });
         }
 
-        // Open video modal
-        function openVideoModal(url, title, date) {
-            modalVideo.src = url;
-            modalTitle.textContent = title;
-            modalDate.textContent = `Tải lên: ${formatDate(date)}`;
-            downloadBtn.href = url;
-            downloadBtn.download = title;
-            videoModal.classList.remove('hidden');
+        // ========= Pagination (windowed + …) =========
+        function buildPageWindow(current, total, maxButtons = 7) {
+            if (total <= maxButtons) return Array.from({length: total}, (_,i)=> i+1);
+            const pages = [];
+            const side = 2;
+            const left = Math.max(2, current - side);
+            const right = Math.min(total - 1, current + side);
+            pages.push(1);
+            if (left > 2) pages.push('…');
+            for (let p = left; p <= right; p++) pages.push(p);
+            if (right < total - 1) pages.push('…');
+            pages.push(total);
+            return pages;
         }
 
-        // Close video modal
-        function closeVideoModal() {
-            videoModal.classList.add('hidden');
-            modalVideo.pause();
-        }
+        function renderPagination() {
+            const totalPages = Math.max(1, Math.ceil(totalItems / itemsPerPage));
+            const startItem = totalItems === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1;
+            const endItem = Math.min(currentPage * itemsPerPage, totalItems);
 
-        // Delete video
-        async function deleteVideo(videoId) {
-            if (confirm(`Bạn có chắc chắn muốn xóa video #${videoId}?`)) {
-                try {
-                    const response = await fetch(`${API_BASE_URL}/${videoId}`, {
-                        method: 'DELETE'
-                    });
+            byId('paginationInfo').textContent = `Hiển thị ${startItem} - ${endItem} của ${totalItems} ảnh`;
 
-                    if (response.ok) {
-                        showNotification(`Đã xóa video #${videoId}`, 'success');
-                        fetchVideos();
-                    } else {
-                        const errorData = await response.json();
-                        throw new Error(errorData.message || 'Xóa không thành công');
-                    }
-                } catch (error) {
-                    showNotification(`Lỗi khi xóa video: ${error.message}`, 'error');
+            const pag = byId('pagination');
+            pag.innerHTML = '';
+
+            const prev = document.createElement('button');
+            prev.innerHTML = '<i class="fas fa-chevron-left"></i>';
+            prev.disabled = currentPage === 1;
+            prev.onclick = () => goToPage(currentPage - 1, true);
+            pag.appendChild(prev);
+
+            const windowPages = buildPageWindow(currentPage, totalPages, 7);
+            windowPages.forEach(p => {
+                if (p === '…') {
+                    const gap = document.createElement('span');
+                    gap.className = 'page-gap';
+                    gap.textContent = '...';
+                    pag.appendChild(gap);
+                } else {
+                    const btn = document.createElement('button');
+                    btn.textContent = p;
+                    if (p === currentPage) btn.classList.add('active');
+                    btn.onclick = () => goToPage(p, true);
+                    pag.appendChild(btn);
                 }
-            }
+            });
+
+            const next = document.createElement('button');
+            next.innerHTML = '<i class="fas fa-chevron-right"></i>';
+            next.disabled = currentPage === totalPages;
+            next.onclick = () => goToPage(currentPage + 1, true);
+            pag.appendChild(next);
         }
 
-        // Show notification
-        function showNotification(message, type = 'success') {
-            // Create notification element
-            const notification = document.createElement('div');
-            notification.className = `fixed top-4 right-4 px-4 py-2 rounded-lg shadow-lg text-white ${type === 'success' ? 'bg-green-500' :
-                type === 'error' ? 'bg-red-500' : 'bg-blue-500'
-                } z-50`;
-            notification.innerHTML = `
-                <div class="flex items-center">
-                    <i class="fas ${type === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle'} mr-2"></i>
-                    <span>${message}</span>
-                </div>
-            `;
-            document.body.appendChild(notification);
-
-            // Auto remove after 3 seconds
-            setTimeout(() => {
-                notification.remove();
-            }, 3000);
+        function goToPage(page, fetchServer = false) {
+            const totalPages = Math.max(1, Math.ceil(totalItems / itemsPerPage));
+            if (page < 1 || page > totalPages) return;
+            currentPage = page;
+            if (fetchServer) loadImages(); else displayImages();
         }
 
-        // Update dashboard stats
-        function updateStats(videos) {
-            const totalCount = videos.length;
-            const successCount = videos.filter(v => v.status === 'Success').length;
-            const processingCount = videos.filter(v => v.status === 'Processing').length;
-            const errorCount = videos.filter(v => v.status === 'Error').length;
-
-            document.getElementById('total-videos').textContent = totalCount;
-            document.getElementById('success-videos').textContent = successCount;
-            document.getElementById('processing-videos').textContent = processingCount;
-            document.getElementById('error-videos').textContent = errorCount;
+        // ========= Interactions =========
+        function refreshData() { loadImages(); }
+        function filterByStatus() {
+            currentFilter = byId('statusFilter').value; // '', 'success','processing','error'
+            displayImages();
+        }
+        function changeItemsPerPage() {
+            itemsPerPage = parseInt(byId('itemsPerPage').value) || 12;
+            currentPage = 1;
+            loadImages();
         }
 
-        // Fetch videos from API
-        async function fetchVideos() {
+        // ========= Core: Load from API =========
+        async function loadImages() {
+            showLoading();
             try {
-                // Show skeleton loading
-                if (skeletonRow) skeletonRow.style.display = '';
+                const res = await fetch(apiList(currentPage, itemsPerPage));
+                if (!res.ok) throw new Error('API status ' + res.status);
+                const data = await res.json();
 
-                const response = await fetch(`${API_BASE_URL}?pageIndex=${currentPage}&pageSize=${pageSize}`);
+                // Server payload
+                // items có thể nằm ở: data.videos | data.items | data.images
+                pageItems = data.videos || data.items || data.images || [];
+                totalItems = data.totalCount ?? data.total ?? pageItems.length;
 
-                if (!response.ok) {
-                    throw new Error(`API request failed with status ${response.status}`);
-                }
-
-                const data = await response.json();
-                const videos = data.videos;
-                totalVideos = data.totalCount;
-                totalPages = Math.ceil(totalVideos / pageSize);
-
-                renderVideos(videos);
-                renderPagination();
-                updatePaginationInfo();
-                updateStats(videos);
-
-            } catch (error) {
-                console.error('Error fetching videos:', error);
-                showNotification(`Lỗi khi tải video: ${error.message}`, 'error');
-            } finally {
-                // Hide skeleton loading
-                if (skeletonRow) skeletonRow.style.display = 'none';
+                updateStats(pageItems);
+                displayImages();
+            } catch (err) {
+                console.error('Load error:', err);
+                pageItems = [];
+                totalItems = 0;
+                showEmpty();
             }
         }
 
-        // Initialize the page
-        function init() {
-            fetchVideos();
+        // ========= Display current page (with client filter) =========
+        function displayImages() {
+            let items = pageItems;
+            if (currentFilter) {
+                const map = { success: 'success', processing: 'processing', error: 'error' };
+                items = pageItems.filter(x => (x.status||'').toLowerCase() === map[currentFilter]);
+            }
 
-            // Set up event listeners
-            closeModal.addEventListener('click', closeVideoModal);
-            videoModal.addEventListener('click', (e) => {
-                if (e.target === videoModal) closeVideoModal();
-            });
+            if (items.length === 0) {
+                showEmpty();
+                renderPagination(); // vẫn hiển thị info tổng trang (server)
+                return;
+            }
 
-            // Refresh data every 15 seconds
-            setInterval(fetchVideos, 15000);
+            renderTable(items);
+            renderPagination();
+            showTable();
         }
 
-        // Start the application
-        document.addEventListener('DOMContentLoaded', init);
+        // ========= Delete =========
+        async function deleteImage(id) {
+            if (!confirm('Bạn có chắc chắn muốn xóa ảnh này?')) return;
+            try {
+                const res = await fetch(apiDelete(id), { method: 'DELETE' });
+                if (!res.ok) throw new Error('Xóa không thành công');
+                // Nếu xóa xong trang hiện tại rỗng, lùi về trang trước (nếu có)
+                if (pageItems.length === 1 && currentPage > 1) currentPage -= 1;
+                await loadImages();
+            } catch (err) {
+                alert('Lỗi khi xóa ảnh');
+                console.error(err);
+            }
+        }
+
+        // ========= Init =========
+        document.addEventListener('DOMContentLoaded', () => { loadImages(); });
     </script>
 </body>
-
 </html>
